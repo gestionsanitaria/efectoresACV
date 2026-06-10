@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscador de efectores</title>
+    <link rel="icon" type="image/png" href="assets/adaptive-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <style>
+        :root {
+            --bg: #eef7ff;
+            --panel: rgba(250, 253, 255, 0.9);
+            --panel-strong: rgba(244, 250, 255, 0.96);
+            --line: rgba(42, 89, 132, 0.13);
+            --text: #15324b;
+            --muted: #5f7890;
+            --accent: #38bdf8;
+            --accent-soft: rgba(56, 189, 248, 0.16);
+            --accent-strong: #0f6ea7;
+            --warm: #7dd3fc;
+            --shadow: 0 24px 70px rgba(39, 89, 128, 0.12);
+            --radius: 24px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Sora", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(125, 211, 252, 0.34), transparent 32%),
+                radial-gradient(circle at bottom right, rgba(56, 189, 248, 0.22), transparent 30%),
+                linear-gradient(160deg, #f7fbff 0%, #eaf4ff 55%, #e3f3ff 100%);
+        }
+
+        .page-shell {
+            width: min(1400px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 32px 0 40px;
+        }
+
+        .hero > p,
+        .hero > h1 {
+            padding-inline: 4px;
+        }
+
+        .hero {
+            display: grid;
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+
+        .hero-brand {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            padding: 18px 20px;
+            border: 1px solid rgba(42, 89, 132, 0.1);
+            border-radius: 22px;
+            background: linear-gradient(135deg, rgba(9, 66, 112, 0.96), rgba(17, 104, 167, 0.94));
+            box-shadow: 0 20px 40px rgba(16, 73, 112, 0.18);
+        }
+
+        .brand-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .brand-logo {
+            display: block;
+            max-height: 64px;
+            width: auto;
+            object-fit: contain;
+        }
+
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            width: 84px;
+            height: 84px;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.12);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+
+        .brand-mark img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .eyebrow {
+            margin: 0;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--accent-strong);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2rem, 4vw, 3.8rem);
+            line-height: 0.96;
+            max-width: 12ch;
+        }
+
+        .hero p:last-child {
+            margin: 0;
+            max-width: 70ch;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+        .hero h1{
+            max-width: none;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(320px, 0.9fr) minmax(360px, 1.2fr) minmax(300px, 0.95fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(16px);
+        }
+
+        .search-panel,
+        .map-panel,
+        .geojson-panel {
+            padding: 22px;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .search-bar input {
+            flex: 1;
+            border: 1px solid rgba(42, 89, 132, 0.14);
+            border-radius: 16px;
+            padding: 15px 18px;
+            font: inherit;
+            color: var(--text);
+            background: rgba(255, 255, 255, 0.75);
+            outline: none;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+        }
+
+        .search-bar input:focus {
+            border-color: rgba(56, 189, 248, 0.42);
+            box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.14);
+            transform: translateY(-1px);
+        }
+
+        button {
+            border: 0;
+            border-radius: 16px;
+            padding: 0 16px;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .ghost-button {
+            color: var(--accent-strong);
+            background: rgba(56, 189, 248, 0.14);
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .status-badge,
+        .result-count {
+            margin: 0;
+            font-size: 0.84rem;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent-strong);
+        }
+
+        .result-count {
+            color: var(--muted);
+        }
+
+        .results {
+            display: grid;
+            gap: 10px;
+            max-height: 72vh;
+            overflow: auto;
+            padding-right: 2px;
+            overscroll-behavior: contain;
+        }
+
+        .result-card {
+            width: 100%;
+            text-align: left;
+            padding: 16px;
+            background: rgba(255, 255, 255, 0.82);
+            border: 1px solid rgba(42, 89, 132, 0.08);
+            border-radius: 18px;
+            transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .result-card:hover,
+        .result-card.active {
+            transform: translateY(-2px);
+            border-color: rgba(56, 189, 248, 0.34);
+            box-shadow: 0 14px 30px rgba(56, 189, 248, 0.14);
+        }
+
+        .result-title,
+        .result-meta,
+        .result-secondary,
+        .result-match {
+            display: block;
+        }
+
+        .result-title {
+            margin-bottom: 7px;
+            font-weight: 600;
+        }
+
+        .result-meta,
+        .result-secondary {
+            color: var(--muted);
+            font-size: 0.9rem;
+            line-height: 1.55;
+        }
+
+        .result-match {
+            margin-top: 10px;
+            color: var(--accent-strong);
+            font-size: 0.82rem;
+            font-weight: 600;
+        }
+
+        .selection-summary {
+            margin-bottom: 18px;
+        }
+
+        .selection-summary h2 {
+            margin: 8px 0 8px;
+            font-size: clamp(1.35rem, 2vw, 2.1rem);
+        }
+
+        .selection-summary p:last-child {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .details-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .detail-card {
+            padding: 14px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.74);
+            border: 1px solid rgba(42, 89, 132, 0.08);
+        }
+
+        .detail-card span {
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--muted);
+        }
+
+        .detail-card strong {
+            display: block;
+            font-size: 0.98rem;
+            line-height: 1.45;
+        }
+
+        .map-frame {
+            height: 520px;
+            border-radius: 22px;
+            overflow: hidden;
+            border: 1px solid rgba(42, 89, 132, 0.08);
+        }
+
+        .geojson-header h3,
+        .geojson-header p {
+            margin: 0;
+        }
+
+        .geojson-header {
+            display: grid;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .geojson-header h3 {
+            font-size: 1.08rem;
+        }
+
+        .geojson-header p {
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .node-groups {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 18px;
+            max-height: 42vh;
+            overflow: auto;
+            padding-right: 2px;
+            overscroll-behavior: contain;
+        }
+
+        .node-group {
+            padding: 14px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.74);
+            border: 1px solid rgba(42, 89, 132, 0.08);
+        }
+
+        .node-group-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .node-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 999px;
+            flex: 0 0 auto;
+            background: var(--swatch, var(--accent));
+            box-shadow: 0 0 0 4px color-mix(in srgb, var(--swatch, var(--accent)) 18%, transparent);
+        }
+
+        .node-name {
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+
+        .node-meta {
+            margin-top: 2px;
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .department-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .department-tag {
+            padding: 7px 10px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.1);
+            color: var(--text);
+            font-size: 0.79rem;
+        }
+
+        .click-panel {
+            display: grid;
+            gap: 12px;
+        }
+
+        .click-panel h3,
+        .click-panel p {
+            margin: 0;
+        }
+
+        .click-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .helper-note {
+            margin-top: 14px;
+            color: var(--muted);
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+
+        .empty-state {
+            padding: 22px;
+            border: 1px dashed rgba(42, 89, 132, 0.16);
+            border-radius: 20px;
+            color: var(--muted);
+            background: rgba(255, 255, 255, 0.52);
+            line-height: 1.65;
+        }
+        
+        .toast-region {
+            position: fixed;
+            top: 18px;
+            right: 18px;
+            z-index: 1100;
+            display: grid;
+            gap: 10px;
+            width: min(360px, calc(100vw - 24px));
+            pointer-events: none;
+        }
+        
+        .toast {
+            position: relative;
+            display: grid;
+            gap: 6px;
+            padding: 15px 16px 15px 20px;
+            border-radius: 18px;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-left-width: 6px;
+            background: linear-gradient(135deg, rgba(10, 37, 64, 0.96), rgba(19, 62, 101, 0.96));
+            color: #f8fbff;
+            box-shadow: 0 22px 48px rgba(10, 37, 64, 0.34);
+            backdrop-filter: blur(16px);
+            pointer-events: auto;
+            animation: toast-in 0.22s ease;
+            overflow: hidden;
+        }
+
+        .toast::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), transparent 45%);
+            pointer-events: none;
+        }
+        
+        .toast.is-closing {
+            animation: toast-out 0.18s ease forwards;
+        }
+        
+        .toast[data-variant="success"] {
+            border-color: rgba(56, 189, 248, 0.42);
+            box-shadow: 0 22px 52px rgba(56, 189, 248, 0.24);
+        }
+        
+        .toast[data-variant="info"] {
+            border-color: rgba(96, 165, 250, 0.42);
+            box-shadow: 0 22px 52px rgba(59, 130, 246, 0.22);
+        }
+        
+        .toast[data-variant="warning"] {
+            border-color: rgba(245, 158, 11, 0.5);
+            background: linear-gradient(135deg, rgba(96, 49, 9, 0.96), rgba(146, 64, 14, 0.96));
+            box-shadow: 0 22px 52px rgba(245, 158, 11, 0.22);
+        }
+        
+        .toast[data-variant="error"] {
+            border-color: rgba(248, 113, 113, 0.5);
+            background: linear-gradient(135deg, rgba(97, 26, 21, 0.96), rgba(127, 29, 29, 0.96));
+            box-shadow: 0 22px 52px rgba(239, 68, 68, 0.24);
+        }
+        
+        .toast-title {
+            position: relative;
+            z-index: 1;
+            font-size: 0.96rem;
+            font-weight: 700;
+            line-height: 1.2;
+            color: #ffffff;
+            text-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+        }
+        
+        .toast-message {
+            position: relative;
+            z-index: 1;
+            color: rgba(236, 245, 255, 0.9);
+            font-size: 0.84rem;
+            line-height: 1.48;
+        }
+        
+        @keyframes toast-in {
+            from {
+                opacity: 0;
+                transform: translateY(-8px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        
+        @keyframes toast-out {
+            from {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+            to {
+                opacity: 0;
+                transform: translateY(-6px) scale(0.98);
+            }
+        }
+
+        @media (max-width: 1180px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+
+            .map-frame {
+                height: 460px;
+            }
+        }
+
+        @media (max-width: 860px) {
+            .page-shell {
+                width: min(100% - 22px, 100%);
+                padding: 22px 0 30px;
+            }
+
+            .hero {
+                gap: 12px;
+                margin-bottom: 16px;
+            }
+
+            .hero-brand {
+                padding: 16px;
+                border-radius: 20px;
+            }
+
+            .brand-strip {
+                gap: 14px;
+            }
+
+            .brand-logo {
+                max-height: 52px;
+                max-width: min(100%, 240px);
+            }
+
+            .brand-mark {
+                width: 68px;
+                height: 68px;
+                border-radius: 18px;
+            }
+
+            h1 {
+                font-size: clamp(1.7rem, 7vw, 2.5rem);
+                line-height: 1.02;
+            }
+
+            .search-panel,
+            .map-panel,
+            .geojson-panel {
+                padding: 18px;
+            }
+
+            .results {
+                max-height: min(38vh, 360px);
+            }
+
+            .node-groups {
+                max-height: min(34vh, 300px);
+            }
+
+            .map-frame {
+                height: 340px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .page-shell {
+                width: min(100% - 14px, 100%);
+                padding: 14px 0 24px;
+            }
+
+            .hero {
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+
+            .hero-brand {
+                justify-content: center;
+                align-items: center;
+                gap: 10px;
+                padding: 12px 14px;
+                border-radius: 18px;
+            }
+
+            .brand-strip {
+                width: 100%;
+                justify-content: center;
+                align-items: center;
+                gap: 12px;
+            }
+
+            .brand-logo {
+                max-height: 36px;
+                max-width: min(44vw, 170px);
+            }
+
+            .brand-mark {
+                display: none;
+            }
+
+            .eyebrow {
+                font-size: 0.72rem;
+                letter-spacing: 0.14em;
+            }
+
+            h1 {
+                font-size: clamp(1.45rem, 8vw, 2rem);
+            }
+
+            .hero p:last-child,
+            .selection-summary p:last-child,
+            .helper-note,
+            .geojson-header p {
+                font-size: 0.92rem;
+                line-height: 1.55;
+            }
+
+            .search-bar,
+            .toolbar,
+            .details-grid,
+            .click-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .search-bar {
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .search-bar input,
+            .ghost-button,
+            .result-card {
+                min-height: 48px;
+            }
+
+            .ghost-button {
+                width: 100%;
+                padding: 12px 16px;
+            }
+
+            .toolbar {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+            }
+
+            .details-grid {
+                display: grid;
+            }
+
+            .map-panel,
+            .search-panel,
+            .geojson-panel {
+                padding: 16px;
+                border-radius: 20px;
+            }
+
+            .selection-summary {
+                margin-bottom: 14px;
+            }
+
+            .selection-summary h2 {
+                font-size: 1.25rem;
+                line-height: 1.15;
+            }
+
+            .detail-card,
+            .node-group,
+            .empty-state {
+                padding: 12px;
+                border-radius: 16px;
+            }
+
+            .department-tags {
+                gap: 6px;
+            }
+
+            .department-tag {
+                font-size: 0.75rem;
+                padding: 6px 9px;
+            }
+
+            .results {
+                max-height: 42vh;
+            }
+
+            .node-groups {
+                max-height: 32vh;
+            }
+
+            .map-frame {
+                height: 280px;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .page-shell {
+                width: min(100% - 10px, 100%);
+            }
+
+            .hero-brand {
+                padding: 10px 12px;
+            }
+
+            .brand-strip {
+                gap: 10px;
+            }
+
+            .brand-logo {
+                max-height: 30px;
+                max-width: min(42vw, 140px);
+            }
+            
+            .toast-region {
+                top: auto;
+                right: 10px;
+                bottom: 10px;
+                width: calc(100vw - 20px);
+            }
+
+            .search-panel,
+            .map-panel,
+            .geojson-panel {
+                padding: 14px;
+            }
+
+            .results {
+                max-height: 38vh;
+            }
+
+            .node-groups {
+                max-height: 28vh;
+            }
+
+            .map-frame {
+                height: 240px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page-shell">
+        <header class="hero">
+            <div class="hero-brand">
+                <div class="brand-strip">
+                    <img class="brand-logo" src="assets/logo-msp.png" alt="Ministerio de Salud Publica de Tucuman">
+                    <img class="brand-logo" src="assets/gs.png" alt="Direccion General de Gestion Sanitaria">
+                </div>
+                <div class="brand-mark">
+                    <img src="assets/adaptive-icon.png" alt="Icono institucional de salud">
+                </div>
+            </div>
+            <p class="eyebrow">Red sanitaria</p>
+            <h1>Buscador de efectores</h1>
+            <p>Busca por <strong>A_PROG</strong>, <strong>AREA_OP</strong>, <strong>NOM_ESTABL</strong>, <strong>EX_NOM</strong> o <strong>DPTO</strong>. Al seleccionar un efector se muestra su ubicacion</p>
+            <p>En caso de no poder visualizar el buscador ingresar <a style="font-weight: bold;" href="https://www.google.com/maps/d/u/0/edit?mid=1b6KJe7IBAXVzy23w3M8Z6Ft1E_YP69I&usp=sharing">aquí</a> y verficar manualmente el efector asignado</p>
+        </header>
+
+        <main class="workspace">
+            <section class="panel search-panel">
+                <div class="search-bar">
+                    <input id="searchInput" type="search" placeholder="Ej.: Alberdi, Valles Calchaquies, hospital, Tafi..." autocomplete="off">
+                    <button id="clearSearch" class="ghost-button" type="button">Limpiar</button>
+                </div>
+
+                <div class="toolbar">
+                    <p id="statusBadge" class="status-badge">Preparando datos...</p>
+                    <p id="resultCount" class="result-count">0 resultados</p>
+                </div>
+
+                <div id="results" class="results"></div>
+            </section>
+
+            <section class="panel map-panel">
+                <div class="selection-summary">
+                    <p class="eyebrow">Efector seleccionado</p>
+                    <h2 id="selectedName">Esperando una busqueda</h2>
+                    <p id="selectedSubtitle">La vista mostrara el departamento, el nodo y la ubicacion del efector cuando elijas un resultado.</p>
+                </div>
+
+                <div class="details-grid">
+                    <div class="detail-card">
+                        <span>Departamento</span>
+                        <strong id="selectedDepto">-</strong>
+                    </div>
+                    <div class="detail-card">
+                        <span>Nodo</span>
+                        <strong id="selectedNodo">-</strong>
+                    </div>
+                    <div class="detail-card">
+                        <span>Area Operativa</span>
+                        <strong id="selectedArea">-</strong>
+                    </div>
+                    <div class="detail-card">
+                        <span>Area Programatica</span>
+                        <strong id="selectedPrograma">-</strong>
+                    </div>
+                    <div class="detail-card">
+                        <span>Ex nombre</span>
+                        <strong id="selectedExNom">-</strong>
+                    </div>
+                </div>
+
+                <div id="map" class="map-frame" aria-label="Mapa del efector y del departamento"></div>
+                
+            </section>
+
+            <section class="panel geojson-panel">
+                <div class="geojson-header">
+                    <h3>Departamentos por nodo</h3>
+                    <p>El mapa muestra todos los departamentos con un color distinto segun el nodo. Tambien puedes hacer clic en cualquier punto para consultar a que nodo corresponde.</p>
+                </div>
+
+                <div id="nodeGroups" class="node-groups">
+                    <div class="empty-state">Cargando departamentos...</div>
+                </div>
+
+                <div class="click-panel">
+                    <h3>Consulta manual por punto</h3>
+                    <p class="helper-note">Haz clic en el mapa para identificar el departamento y el nodo del punto seleccionado.</p>
+
+                    <div class="click-grid">
+                        <div class="detail-card">
+                            <span>Estado</span>
+                            <strong id="clickedPointStatus">Esperando un clic en el mapa</strong>
+                        </div>
+                        <div class="detail-card">
+                            <span>Coordenadas</span>
+                            <strong id="clickedPointCoords">-</strong>
+                        </div>
+                        <div class="detail-card">
+                            <span>Departamento</span>
+                            <strong id="clickedPointDepto">-</strong>
+                        </div>
+                        <div class="detail-card">
+                            <span>Nodo</span>
+                            <strong id="clickedPointNodo">-</strong>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+    
+    <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="index.js" defer></script>
+</body>
+</html>
